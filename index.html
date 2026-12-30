@@ -6,101 +6,63 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>GameHub</title>
 <style>
-:root{color-scheme:light dark;--bg:#F2F2F7;--card:#fff;--text:#000;--sub:#6c6c70;--tint:#007AFF;--red:#FF3B30;--bar:rgba(255,255,255,.7)}
-@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1C1C1E;--text:#fff;--sub:#98989f;--tint:#0A84FF;--red:#FF453A;--bar:rgba(44,44,46,.7)}}
-*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-body{font:17px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:var(--bg);color:var(--text);padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 100px);max-width:900px;margin:auto}
-button{font:inherit;border:0;background:none;color:var(--tint);min-height:44px;min-width:44px;cursor:pointer}
-header{display:flex;justify-content:space-between;min-height:44px}
-h1{font-size:34px;margin:4px 0 16px;overflow-wrap:anywhere}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px}
-.item{display:block;width:100%;padding:0;color:var(--text);text-align:left}
-.cover{aspect-ratio:3/4;border-radius:16px;background:var(--card) center/cover;display:grid;place-items:center;font-size:48px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+*{box-sizing:border-box;margin:0}
+html{background:#0b0603;color-scheme:dark}
+body{font:17px -apple-system,system-ui,sans-serif;color:#fff;min-height:100vh;padding:calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 32px);max-width:900px;margin:auto}
+.bg,.sand{position:fixed;inset:-80px;pointer-events:none}
+.bg{z-index:-2;filter:blur(60px);background:radial-gradient(circle at 20% 20%,#ff7a00 0,transparent 35%),radial-gradient(circle at 85% 40%,#ffb347 0,transparent 28%),radial-gradient(circle at 30% 80%,#d94100 0,transparent 35%),radial-gradient(circle at 70% 65%,#000 0,transparent 40%),#1a0b02}
+.sand{z-index:-1;opacity:.35;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.glass{background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.05));-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(255,255,255,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 32px rgba(0,0,0,.35)}
+h1{font-size:34px;margin-bottom:16px}
+details{border-radius:24px;padding:8px 16px;margin-bottom:16px}
+summary{font-size:22px;font-weight:700;min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:16px;padding:8px 0}
+a{color:#fff;text-decoration:none;min-width:0}
+.cover{aspect-ratio:3/4;border-radius:16px;background:rgba(0,0,0,.35) center/cover;display:grid;place-items:center;font-size:44px}
 .name{font-weight:600;margin-top:8px;overflow-wrap:anywhere}
-.meta{font-size:13px;color:var(--sub)}
-.empty{text-align:center;color:var(--sub);padding:64px 16px}
-.add{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 16px);padding:0 24px;height:52px;border-radius:26px;background:var(--bar);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);font-weight:600;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.15)}
-dialog{border:0;border-radius:20px;padding:16px;width:min(92vw,400px);background:var(--card);color:var(--text)}
-dialog::backdrop{background:rgba(0,0,0,.4)}
-label{display:block;font-size:13px;color:var(--sub);margin-top:16px}
-input{width:100%;font:17px inherit;min-height:44px;padding:8px 12px;border:0;border-radius:10px;background:var(--bg);color:var(--text);margin-top:8px}
-.row{display:flex;justify-content:space-between;margin-top:16px}
-.del{color:var(--red)}
+p{opacity:.85;padding:8px 0}
 </style>
 </head>
 <body>
-<header><button id="back">‹ Ordner</button><button id="edit">Bearbeiten</button></header>
-<h1 id="title"></h1>
-<main id="list" class="grid"></main>
-<div id="empty" class="empty"></div>
-<button id="add" class="add"></button>
-
-<dialog id="dlg">
-  <strong id="dt"></strong>
-  <label>Name<input id="nm" maxlength="60"></label>
-  <label>Cover (Foto auswählen)<input id="img" type="file" accept="image/*"></label>
-  <div class="row"><button id="cancel">Abbrechen</button><button id="save"><b>Sichern</b></button></div>
-  <button id="del" class="del">Löschen</button>
-</dialog>
-
+<div class="bg"></div><div class="sand"></div>
+<h1>GameHub</h1>
+<main id="main"><p>Lädt …</p></main>
 <script>
-const $=id=>document.getElementById(id), KEY='gamehub';
-let data=[], open=null, editing=false, target=null, cover=null;
-try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
-function store(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){$('empty').textContent='Speichern nicht möglich (Speicher voll oder gesperrt).'}}
-
-function render(){
-  const items=open?open.games:data;
-  $('title').textContent=open?open.name:'GameHub';
-  $('back').style.visibility=open?'visible':'hidden';
-  $('edit').textContent=editing?'Fertig':'Bearbeiten';
-  $('add').textContent=open?'+ Spiel':'+ Ordner';
-  $('list').textContent='';
-  for(const it of items){
-    const b=document.createElement('button'); b.className='item';
-    const c=document.createElement('div'); c.className='cover';
-    if(it.cover)c.style.backgroundImage=`url(${it.cover})`; else c.textContent=open?'🎮':'📁';
-    const n=document.createElement('div'); n.className='name'; n.textContent=it.name;
-    const m=document.createElement('div'); m.className='meta';
-    m.textContent=editing?'Tippen zum Ändern':open?'':it.games.length+(it.games.length===1?' Spiel':' Spiele');
-    b.append(c,n,m);
-    b.onclick=()=>{ if(editing||open)show(it); else{open=it;render();scrollTo(0,0)} };
-    $('list').append(b);
+const REPO='vanhalterenlen-sudo/game-hub-';
+const main=document.getElementById('main');
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
+const url=p=>p.split('/').map(encodeURIComponent).join('/');
+function show(paths){
+  const folders={};
+  for(const p of paths){
+    const m=p.match(/^games\/([^/]+)\/([^/]+)$/); if(!m)continue;
+    const f=folders[m[1]]??={}; if(m[2].startsWith('.'))continue;
+    const name=m[2].replace(/\.[^.]+$/,''), g=f[name]??={};
+    if(/\.(png|jpe?g|webp|gif)$/i.test(m[2]))g.cover=p; else g.file=p;
   }
-  $('empty').textContent=items.length?'':open?'Noch keine Spiele. Füg dein erstes hinzu.':'Noch keine Ordner. Leg deinen ersten an.';
+  main.textContent='';
+  for(const [folder,games] of Object.entries(folders)){
+    const d=el('details','glass'); d.open=true;
+    d.append(el('summary','','📁 '+folder));
+    const grid=el('div','grid');
+    for(const [name,g] of Object.entries(games)){
+      const a=el('a'); if(g.file)a.href=url(g.file);
+      const c=el('div','cover',g.cover?'':'🎮'); if(g.cover)c.style.backgroundImage=`url("${url(g.cover)}")`;
+      a.append(c,el('div','name',name)); grid.append(a);
+    }
+    d.append(grid.children.length?grid:el('p','','Noch leer.'));
+    main.append(d);
+  }
+  if(!main.children.length)main.append(el('p','','Noch keine Ordner in „games“.'));
 }
-function show(it){
-  target=it; cover=null; $('img').value='';
-  $('dt').textContent=(it?'':'Neu: ')+(open?'Spiel':'Ordner')+(it?' bearbeiten':'');
-  $('nm').value=it?it.name:''; $('del').hidden=!it; $('del').textContent='Löschen'; $('dlg').showModal();
+if(location.hostname.endsWith('github.io')){
+  fetch(`https://api.github.com/repos/${REPO}/git/trees/main?recursive=1`)
+    .then(r=>{if(!r.ok)throw 0;return r.json()})
+    .then(j=>show(j.tree.filter(t=>t.type==='blob').map(t=>t.path)))
+    .catch(()=>{main.textContent='';main.append(el('p','','Spiele konnten nicht geladen werden. Bitte später neu laden.'))});
+}else{
+  show(['games/Beispiel-Ordner/Rennspiel.html','games/Beispiel-Ordner/Puzzle.html']);
 }
-$('img').onchange=e=>{
-  const f=e.target.files[0]; if(!f)return;
-  const url=URL.createObjectURL(f), i=new Image();
-  i.onload=()=>{
-    const c=document.createElement('canvas'); c.width=360; c.height=480;
-    const s=Math.max(360/i.width,480/i.height);
-    c.getContext('2d').drawImage(i,(360-i.width*s)/2,(480-i.height*s)/2,i.width*s,i.height*s);
-    cover=c.toDataURL('image/jpeg',.75); URL.revokeObjectURL(url);
-  };
-  i.src=url;
-};
-$('save').onclick=()=>{
-  const name=$('nm').value.trim(); if(!name){$('nm').focus();return}
-  if(target){target.name=name; if(cover)target.cover=cover}
-  else (open?open.games:data).push(open?{name,cover}:{name,cover,games:[]});
-  $('dlg').close(); store(); render();
-};
-$('del').onclick=()=>{
-  if($('del').textContent==='Löschen'){$('del').textContent='Wirklich löschen?';return}
-  const a=open?open.games:data; a.splice(a.indexOf(target),1);
-  $('dlg').close(); store(); render();
-};
-$('cancel').onclick=()=>$('dlg').close();
-$('add').onclick=()=>show(null);
-$('edit').onclick=()=>{editing=!editing;render()};
-$('back').onclick=()=>{open=null;editing=false;render()};
-render();
 </script>
 </body>
 </html>
