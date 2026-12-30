@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>GameHub</title>
+<style>
+:root{color-scheme:light dark;--bg:#F2F2F7;--card:#fff;--text:#000;--sub:#6c6c70;--tint:#007AFF;--red:#FF3B30;--bar:rgba(255,255,255,.7)}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1C1C1E;--text:#fff;--sub:#98989f;--tint:#0A84FF;--red:#FF453A;--bar:rgba(44,44,46,.7)}}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{font:17px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:var(--bg);color:var(--text);padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 100px);max-width:900px;margin:auto}
+button{font:inherit;border:0;background:none;color:var(--tint);min-height:44px;min-width:44px;cursor:pointer}
+header{display:flex;justify-content:space-between;min-height:44px}
+h1{font-size:34px;margin:4px 0 16px;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px}
+.item{display:block;width:100%;padding:0;color:var(--text);text-align:left}
+.cover{aspect-ratio:3/4;border-radius:16px;background:var(--card) center/cover;display:grid;place-items:center;font-size:48px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.name{font-weight:600;margin-top:8px;overflow-wrap:anywhere}
+.meta{font-size:13px;color:var(--sub)}
+.empty{text-align:center;color:var(--sub);padding:64px 16px}
+.add{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 16px);padding:0 24px;height:52px;border-radius:26px;background:var(--bar);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);font-weight:600;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.15)}
+dialog{border:0;border-radius:20px;padding:16px;width:min(92vw,400px);background:var(--card);color:var(--text)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+label{display:block;font-size:13px;color:var(--sub);margin-top:16px}
+input{width:100%;font:17px inherit;min-height:44px;padding:8px 12px;border:0;border-radius:10px;background:var(--bg);color:var(--text);margin-top:8px}
+.row{display:flex;justify-content:space-between;margin-top:16px}
+.del{color:var(--red)}
+</style>
+</head>
+<body>
+<header><button id="back">‹ Ordner</button><button id="edit">Bearbeiten</button></header>
+<h1 id="title"></h1>
+<main id="list" class="grid"></main>
+<div id="empty" class="empty"></div>
+<button id="add" class="add"></button>
+
+<dialog id="dlg">
+  <strong id="dt"></strong>
+  <label>Name<input id="nm" maxlength="60"></label>
+  <label>Cover (Foto auswählen)<input id="img" type="file" accept="image/*"></label>
+  <div class="row"><button id="cancel">Abbrechen</button><button id="save"><b>Sichern</b></button></div>
+  <button id="del" class="del">Löschen</button>
+</dialog>
+
+<script>
+const $=id=>document.getElementById(id), KEY='gamehub';
+let data=[], open=null, editing=false, target=null, cover=null;
+try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){$('empty').textContent='Speichern nicht möglich (Speicher voll oder gesperrt).'}}
+
+function render(){
+  const items=open?open.games:data;
+  $('title').textContent=open?open.name:'GameHub';
+  $('back').style.visibility=open?'visible':'hidden';
+  $('edit').textContent=editing?'Fertig':'Bearbeiten';
+  $('add').textContent=open?'+ Spiel':'+ Ordner';
+  $('list').textContent='';
+  for(const it of items){
+    const b=document.createElement('button'); b.className='item';
+    const c=document.createElement('div'); c.className='cover';
+    if(it.cover)c.style.backgroundImage=`url(${it.cover})`; else c.textContent=open?'🎮':'📁';
+    const n=document.createElement('div'); n.className='name'; n.textContent=it.name;
+    const m=document.createElement('div'); m.className='meta';
+    m.textContent=editing?'Tippen zum Ändern':open?'':it.games.length+(it.games.length===1?' Spiel':' Spiele');
+    b.append(c,n,m);
+    b.onclick=()=>{ if(editing||open)show(it); else{open=it;render();scrollTo(0,0)} };
+    $('list').append(b);
+  }
+  $('empty').textContent=items.length?'':open?'Noch keine Spiele. Füg dein erstes hinzu.':'Noch keine Ordner. Leg deinen ersten an.';
+}
+function show(it){
+  target=it; cover=null; $('img').value='';
+  $('dt').textContent=(it?'':'Neu: ')+(open?'Spiel':'Ordner')+(it?' bearbeiten':'');
+  $('nm').value=it?it.name:''; $('del').hidden=!it; $('del').textContent='Löschen'; $('dlg').showModal();
+}
+$('img').onchange=e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const url=URL.createObjectURL(f), i=new Image();
+  i.onload=()=>{
+    const c=document.createElement('canvas'); c.width=360; c.height=480;
+    const s=Math.max(360/i.width,480/i.height);
+    c.getContext('2d').drawImage(i,(360-i.width*s)/2,(480-i.height*s)/2,i.width*s,i.height*s);
+    cover=c.toDataURL('image/jpeg',.75); URL.revokeObjectURL(url);
+  };
+  i.src=url;
+};
+$('save').onclick=()=>{
+  const name=$('nm').value.trim(); if(!name){$('nm').focus();return}
+  if(target){target.name=name; if(cover)target.cover=cover}
+  else (open?open.games:data).push(open?{name,cover}:{name,cover,games:[]});
+  $('dlg').close(); store(); render();
+};
+$('del').onclick=()=>{
+  if($('del').textContent==='Löschen'){$('del').textContent='Wirklich löschen?';return}
+  const a=open?open.games:data; a.splice(a.indexOf(target),1);
+  $('dlg').close(); store(); render();
+};
+$('cancel').onclick=()=>$('dlg').close();
+$('add').onclick=()=>show(null);
+$('edit').onclick=()=>{editing=!editing;render()};
+$('back').onclick=()=>{open=null;editing=false;render()};
+render();
+</script>
+</body>
+</html>
